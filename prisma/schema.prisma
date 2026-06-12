@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  sessions       Session[]
+  collection     CollectionEntry[]
+  wishlist       WishlistEntry[]
+  decks          Deck[]
+  memberships    GroupMember[]
+  wishlistShares WishlistShare[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Card {
+  id        String @id @default(cuid())
+  name      String
+  imageUrl  String
+  manaCost  String // e.g. "{2}{U}{U}", empty string for lands
+  typeLine  String // e.g. "Creature — Human Wizard"
+  rulesText String
+  setName   String // e.g. "Magic 2011"
+  setCode   String // e.g. "M11"
+  rarity    String // common | uncommon | rare | mythic
+
+  collectionEntries CollectionEntry[]
+  wishlistEntries   WishlistEntry[]
+  deckCards         DeckCard[]
+
+  @@unique([name, setCode])
+}
+
+model CollectionEntry {
+  id       String @id @default(cuid())
+  userId   String
+  cardId   String
+  quantity Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cardId])
+}
+
+model WishlistEntry {
+  id       String @id @default(cuid())
+  userId   String
+  cardId   String
+  quantity Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cardId])
+}
+
+model Deck {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  userId      String
+  createdAt   DateTime @default(now())
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards  DeckCard[]
+  shares DeckShare[]
+}
+
+model DeckCard {
+  id       String @id @default(cuid())
+  deckId   String
+  cardId   String
+  quantity Int
+
+  deck Deck @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([deckId, cardId])
+}
+
+model Group {
+  id         String   @id @default(cuid())
+  name       String
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+
+  members        GroupMember[]
+  deckShares     DeckShare[]
+  wishlistShares WishlistShare[]
+}
+
+model GroupMember {
+  id      String @id @default(cuid())
+  groupId String
+  userId  String
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+}
+
+// A deck shared with a specific group.
+model DeckShare {
+  id      String @id @default(cuid())
+  deckId  String
+  groupId String
+
+  deck  Deck  @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([deckId, groupId])
+}
+
+// A user's whole wishlist shared with a specific group.
+model WishlistShare {
+  id      String @id @default(cuid())
+  userId  String
+  groupId String
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+}
